@@ -387,8 +387,9 @@ enforcement.
 
 #### `run_backtest`
 
-Compiles and queues a historical backtest job from a structured request and returns a `job_id`
-(or `clarification_required` when required customer parameters are ambiguous).
+Compiles and queues a historical backtest job from a structured request and returns
+`status: "queued"` with `job.job_id` (or `clarification_required`, `unsupported`, or
+`unavailable`).
 
 #### `get_backtest`
 
@@ -396,6 +397,54 @@ Retrieves status and completed performance, trade/fill ledger, risk metrics, dra
 economic reconciliation evidence for a submitted `job_id`. Backtest responses follow schema
 version `1.7`. For long-running jobs, Wendy can also deliver a completion summary email to the
 account's verified email address.
+
+#### Asynchronous backtest polling contract
+
+Clients poll `get_backtest` with capped backoff until a terminal state is reached:
+
+- **Continue polling:** `queued`, `running` (and retry transiently on `unavailable`)
+- **Stop polling (terminal):** `succeeded` (`result` populated), `failed`, `cancelled`, `expired`
+
+Illustrative `run_backtest` queued response (`structuredContent`):
+
+```json
+{
+  "schema_version": "1.7",
+  "status": "queued",
+  "job": {
+    "job_id": "bt_example_id",
+    "status": "queued"
+  }
+}
+```
+
+Illustrative `get_backtest` in-progress vs. finished responses (`structuredContent`):
+
+```json
+{
+  "schema_version": "1.7",
+  "status": "running",
+  "job": {
+    "job_id": "bt_example_id",
+    "status": "running"
+  },
+  "result": null
+}
+```
+
+```json
+{
+  "schema_version": "1.7",
+  "status": "succeeded",
+  "job": {
+    "job_id": "bt_example_id",
+    "status": "succeeded"
+  },
+  "result": {
+    "summary": {"...": "performance, risk metrics, fills, and reconciliation"}
+  }
+}
+```
 
 ---
 
@@ -512,11 +561,41 @@ transport or protocol failures.
 | Signal | Meaning | Client action |
 |---|---|---|
 | HTTP `401` | Missing, expired, or invalid credential | Refresh or correct credentials; do not retry in a tight loop |
-| HTTP `403` | The authenticated account lacks the required plan entitlement | Present the returned `_meta["wendy/upgradeUrl"]` contextual upgrade link; do not retry unchanged |
-| HTTP `429` | Request rate limit or daily plan allowance exceeded | Inspect the machine-readable reason, honor `Retry-After` or present `_meta["wendy/upgradeUrl"]`, and do not retry before reset |
+| HTTP `403` | Authenticated user has no linked/active Wendy account entitlement | Direct the user to complete connection/account setup; do not retry unchanged |
+| HTTP `429` | Short-window burst rate limit exceeded | Honor `Retry-After` and retry with exponential backoff |
 | HTTP `5xx` or connection timeout | Temporary service or network failure | Retry read-only calls idempotently with capped exponential backoff |
-| MCP `isError: true` | Protocol, tool name, or schema validation failure | Log the sanitized error and correct the call |
+| MCP `isError: true` with `_meta["wendy/reasonCode"]` | Plan tier required (`plan_upgrade_required`) or daily plan allowance exhausted (`daily_tool_calls_allowance_exceeded`, `daily_backtests_allowance_exceeded`) | Inspect `result._meta["wendy/reasonCode"]` and present `result._meta["wendy/upgradeUrl"]`; for allowance limits, do not retry before the `Retry-After` reset |
+| MCP `isError: true` (other) | Protocol, tool name, or schema validation failure | Log the sanitized error and correct the call |
 | Wendy `status: unavailable` or `partial` | Tool executed but data or a component was unavailable | Follow per-gap `retryable` metadata |
+
+Illustrative tool-level plan-gate / daily-allowance refusal (returned as an MCP JSON-RPC tool
+result with `X-Wendy-Error-Code`, plus `Retry-After` and `RateLimit-*` headers for allowance
+limits):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "call-1",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "This Wendy account has used its Free plan allowance of 10 tool calls per day. This is a plan limit, not a temporary error: do not retry before 2026-12-20T00:00:00Z. Tell the user they can upgrade or change their plan for a higher allowance at https://mcp.wendy.trade/upgrade?feature=allowance&plan=core"
+      }
+    ],
+    "isError": true,
+    "_meta": {
+      "wendy/reasonCode": "daily_tool_calls_allowance_exceeded",
+      "wendy/upgradeUrl": "https://mcp.wendy.trade/upgrade?feature=allowance&plan=core"
+    }
+  }
+}
+```
+
+Use `result._meta["wendy/reasonCode"]` (and the matching `X-Wendy-Error-Code` response header) to
+distinguish a plan-tier gate (`plan_upgrade_required`) or daily allowance exhaustion
+(`daily_tool_calls_allowance_exceeded` / `daily_backtests_allowance_exceeded`) from a temporary
+HTTP `429` burst rate limit.
 
 Recommended retry behavior is exponential backoff with jitter and a fixed attempt cap. Never retry
 `needs_input` or `permanent` results unchanged, and do not blindly retry mutating watch or backtest
