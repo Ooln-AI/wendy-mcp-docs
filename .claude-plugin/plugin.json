@@ -1,0 +1,19 @@
+{
+  "name": "wendy-market-analytics",
+  "version": "2.0.0",
+  "description": "Market analytics, strategy backtests, and market watches that email alerts to your verified address and can be deleted.",
+  "author": {
+    "name": "Ooln, Inc.",
+    "email": "hello@wendy.trade",
+    "url": "https://wendy.trade"
+  },
+  "homepage": "https://wendy.trade",
+  "repository": "https://github.com/Ooln-AI/wendy-mcp-docs",
+  "keywords": [
+    "market analytics",
+    "technical indicators",
+    "options",
+    "backtesting",
+    "market alerts"
+  ]
+}
