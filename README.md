@@ -5,7 +5,31 @@ Distribution classification: public.
 - Document version: 2.0
 - Analytics response schema version: 1.13
 - Backtest response schema version: 1.7
-- Last updated: 2026-12-20
+- Last updated: 2026-12-23
+
+## What Wendy can do in your name
+
+Most Wendy tools only read market data and calculate results. Some tools act for you on your
+Wendy account. Before you connect Wendy, know that it can:
+
+- **Send you email.** Wendy can email alerts when one of your market watches triggers. It can
+  also email a summary when a long backtest finishes. Email goes only to the verified address of
+  your signed-in Wendy account. No tool lets the assistant choose another recipient.
+  `set_watch_email` turns alert email on or off for a watch.
+- **Delete your watches.** `delete_watch` permanently removes a watch and stops its alerts. A
+  deleted watch cannot be restored. Wendy keeps its past activity for audit.
+- **Create and change watches.** `create_watch` saves a watch on your account. `activate_watch`
+  starts checking it on a schedule and sending its alerts. `pause_watch` and `resume_watch` stop
+  and restart those checks.
+- **Queue backtests.** `run_backtest` starts a historical simulation on Wendy's servers. It uses
+  your plan's daily backtest allowance.
+- **Save your preferences.** `set_preferences` stores your timezone, session and indicator
+  settings on your account.
+
+Wendy cannot place trades, move money, make payments, publish or post content, or change who can
+access your account or data. It sends no messages except email to your own verified address. You
+can view, pause and delete your watches at any time in the
+[My Wendy Alerts workspace](https://mcp.wendy.trade/account/start).
 
 ## Purpose and scope
 
