@@ -23,8 +23,9 @@ Wendy account. Before you connect Wendy, know that it can:
   and restart those checks.
 - **Queue backtests.** `run_backtest` starts a historical simulation on Wendy's servers. It uses
   your plan's daily backtest allowance.
-- **Save your preferences.** `set_preferences` stores your timezone, session and indicator
-  settings on your account.
+- **Save, replace and clear your preferences.** `set_preferences` stores your timezone, session
+  and indicator settings on your account. It can also overwrite or remove settings you saved
+  before.
 
 Wendy cannot place trades, move money, make payments, publish or post content, or change who can
 access your account or data. It sends no messages except email to your own verified address. You
